@@ -128,6 +128,61 @@ BEGIN
 END
 $$;
 
+-- The README leaderboard query: one recursive query over the match table.
+CREATE TEMP TABLE leaderboard AS
+WITH RECURSIVE ordered_match AS (
+  SELECT match.*, row_number() OVER (ORDER BY played_at, id) AS seq
+  FROM match
+),
+step AS (
+  SELECT 0::bigint AS seq, '{}'::jsonb AS ratings
+  UNION ALL
+  SELECT om.seq, s.ratings || upd.changed
+  FROM step s
+  JOIN ordered_match om ON om.seq = s.seq + 1
+  CROSS JOIN LATERAL (
+    SELECT openskill.rate(
+      jsonb_build_array(
+        (SELECT jsonb_agg(coalesce(s.ratings -> p::text, to_jsonb(openskill.rating())) ORDER BY ord)
+         FROM unnest(om.team_a) WITH ORDINALITY AS a(p, ord)),
+        (SELECT jsonb_agg(coalesce(s.ratings -> p::text, to_jsonb(openskill.rating())) ORDER BY ord)
+         FROM unnest(om.team_b) WITH ORDINALITY AS b(p, ord))),
+      CASE WHEN om.winner = 1 THEN ARRAY[1, 2] ELSE ARRAY[2, 1] END) AS res
+  ) rated
+  CROSS JOIN LATERAL (
+    SELECT jsonb_object_agg(p::text, rated.res -> tm -> (ord - 1)::int) AS changed
+    FROM (
+      SELECT p, ord, 0 AS tm FROM unnest(om.team_a) WITH ORDINALITY AS a(p, ord)
+      UNION ALL
+      SELECT p, ord, 1 FROM unnest(om.team_b) WITH ORDINALITY AS b(p, ord)
+    ) players
+  ) upd
+)
+SELECT key::int AS player_id,
+       (value ->> 'mu')::float8 AS mu,
+       (value ->> 'sigma')::float8 AS sigma,
+       openskill.ordinal((value ->> 'mu')::float8, (value ->> 'sigma')::float8) AS skill
+FROM (SELECT ratings FROM step ORDER BY seq DESC LIMIT 1) AS final,
+     jsonb_each(final.ratings)
+ORDER BY skill DESC;
+
+-- It must agree with the loop recipe above, bit for bit.
+DO $$
+DECLARE bad int;
+BEGIN
+  SELECT count(*) INTO bad
+  FROM leaderboard l
+  FULL JOIN player_rating pr ON pr.player_id = l.player_id
+  WHERE pr.player_id IS NULL OR l.player_id IS NULL
+     OR float8send(l.mu) <> float8send(pr.mu)
+     OR float8send(l.sigma) <> float8send(pr.sigma);
+  IF bad > 0 THEN
+    RAISE EXCEPTION 'leaderboard query disagrees with the loop recipe';
+  END IF;
+  RAISE NOTICE 'leaderboard query: ok';
+END
+$$;
+
 -- Player 1 won every match they played; they must top the ordinal leaderboard.
 DO $$
 DECLARE top int;
