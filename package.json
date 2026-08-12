@@ -1,0 +1,24 @@
+{
+  "name": "pg_openskill",
+  "version": "0.1.0",
+  "private": true,
+  "description": "OpenSkill (Plackett-Luce) skill ratings for Postgres, byte-identical to openskill.js. Published to database.dev as a pg_tle extension.",
+  "type": "module",
+  "scripts": {
+    "fixtures": "node scripts/generate-fixtures.mjs",
+    "test": "./scripts/test.sh",
+    "lint": "eslint .",
+    "format": "prettier --write ."
+  },
+  "author": "Philihp Busby <philihp@gmail.com>",
+  "license": "MIT",
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@philihp/prettier-config": "^1.0.0",
+    "eslint": "^10.8.1",
+    "eslint-config-prettier": "^10.1.8",
+    "openskill": "5.0.1",
+    "prettier": "^3.9.6"
+  },
+  "prettier": "@philihp/prettier-config"
+}

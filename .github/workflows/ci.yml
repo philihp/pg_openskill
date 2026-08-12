@@ -1,0 +1,36 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Add Postgres binaries to PATH
+        run: echo "/usr/lib/postgresql/16/bin" >> "$GITHUB_PATH"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Regenerate fixtures and verify they match the checked-in set
+        # x64 Node here is the reference platform; drift means either
+        # openskill.js changed or a fixture was generated on a machine whose
+        # Math.exp is FMA-contracted.
+        run: |
+          npm run fixtures
+          git diff --exit-code test/fixtures.json
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Run parity and API tests
+        run: npm test
