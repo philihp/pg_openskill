@@ -24,9 +24,7 @@ trap cleanup EXIT
 psql -qX -v ON_ERROR_STOP=1 -c "CREATE SCHEMA openskill;"
 sed 's/@extschema@/openskill/g' pg_openskill--0.1.0.sql | psql -qX -v ON_ERROR_STOP=1
 
-psql -qX -v ON_ERROR_STOP=1 \
-  -v fixtures="$(cat test/fixtures.json)" \
-  -f test/parity.sql
+psql -qX -v ON_ERROR_STOP=1 -f test/parity.sql
 psql -qX -v ON_ERROR_STOP=1 -f test/api.sql
 
 echo "ALL TESTS PASSED"

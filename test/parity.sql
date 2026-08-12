@@ -1,6 +1,8 @@
 -- Bit-for-bit parity against openskill.js fixtures (test/fixtures.json,
--- passed in via -v fixtures=...). Any mismatch raises.
+-- read here via \set so the file never hits the OS argv limit).
+-- Any mismatch raises. Run from the repo root.
 \set QUIET on
+\set fixtures `cat test/fixtures.json`
 
 CREATE TEMP TABLE fx AS
 SELECT jsonb_array_elements((:'fixtures')::jsonb -> 'fixtures') AS f;
